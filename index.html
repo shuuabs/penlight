@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎵 ライブペンライト</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #14141e;
+    --border: rgba(255,255,255,0.08);
+    --text: #f0f0f5;
+    --text-sub: rgba(240,240,245,0.5);
+    --accent: #7c6af7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    overflow: hidden;
+  }
+
+  #app {
+    height: 100%;
+    position: relative;
+  }
+
+  .screen {
+    display: none;
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ========== DB SETUP ========== */
+  #setup-db-screen {
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    gap: 1.5rem;
+    background: var(--bg);
+  }
+
+  .logo {
+    text-align: center;
+  }
+  .logo-icon { font-size: 48px; display: block; margin-bottom: 0.5rem; }
+  .logo-title { font-size: 22px; font-weight: 700; letter-spacing: 0.05em; }
+  .logo-sub { font-size: 13px; color: var(--text-sub); margin-top: 4px; }
+
+  .input-group {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .input-group label {
+    font-size: 12px;
+    color: var(--text-sub);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .input-group input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: monospace;
+    padding: 12px 16px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+  .input-group input:focus { border-color: var(--accent); }
+
+  .hint-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 12px;
+    color: var(--text-sub);
+    line-height: 1.8;
+    width: 100%;
+    max-width: 400px;
+  }
+  .hint-box code {
+    font-family: monospace;
+    color: var(--accent);
+    font-size: 11px;
+  }
+
+  .error-msg { color: #ff6b6b; font-size: 13px; text-align: center; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    letter-spacing: 0.03em;
+  }
+  .btn-primary:active { opacity: 0.8; transform: scale(0.97); }
+
+  .btn-ghost {
+    background: transparent;
+    border: none;
+    color: var(--text-sub);
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    padding: 8px 16px;
+  }
+
+  /* ========== TOP (role select) ========== */
+  #top-screen {
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    gap: 1.5rem;
+    background: var(--bg);
+  }
+
+  .cards-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .role-card {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.5rem 1rem;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .role-card:active { transform: scale(0.97); border-color: var(--accent); }
+  .role-card-icon { font-size: 36px; margin-bottom: 10px; }
+  .role-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .role-card-desc { font-size: 11px; color: var(--text-sub); line-height: 1.5; }
+
+  /* ========== ROOM SETUP ========== */
+  #setup-screen {
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    gap: 1.5rem;
+    background: var(--bg);
+  }
+
+  /* ========== CONTROLLER ========== */
+  #ctrl-screen {
+    background: var(--bg);
+    padding: 1.25rem 1.25rem 2rem;
+    gap: 0;
+  }
+
+  .ctrl-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+  }
+  .ctrl-header-title { font-size: 15px; font-weight: 700; }
+  .badges { display: flex; gap: 6px; align-items: center; }
+  .badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-sub);
+  }
+  .badge.live { background: rgba(34,200,100,0.15); border-color: rgba(34,200,100,0.3); color: #22c864; }
+
+  .preview-bar {
+    height: 80px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 1.25rem;
+    background: var(--surface);
+    color: var(--text-sub);
+    transition: background 0.35s ease;
+    border: 1px solid var(--border);
+    letter-spacing: 0.05em;
+  }
+
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 1.25rem;
+  }
+
+  .color-btn {
+    border-radius: 14px;
+    padding: 0.75rem 0.5rem;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 68px;
+    border: 2px solid transparent;
+    transition: transform 0.1s, border-color 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .color-btn:active { transform: scale(0.95); }
+  .color-btn.selected { border-color: rgba(255,255,255,0.9); box-shadow: 0 0 0 3px rgba(255,255,255,0.2); }
+
+  .ctrl-options {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .option-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text-sub);
+  }
+  .option-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .option-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .option-val { min-width: 18px; text-align: right; color: var(--text); font-weight: 500; }
+
+  .send-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px;
+    border: none;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--text-sub);
+    transition: background 0.25s, color 0.25s, transform 0.1s;
+    letter-spacing: 0.03em;
+    margin-bottom: 1rem;
+  }
+  .send-btn.ready:active { transform: scale(0.98); }
+
+  .history-list { display: flex; flex-direction: column; gap: 4px; }
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-sub);
+  }
+  .history-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ========== VIEWER ========== */
+  #view-screen {
+    background: #111;
+    align-items: stretch;
+    justify-content: stretch;
+    transition: background 0.4s ease;
+    position: relative;
+  }
+
+  .view-back {
+    position: absolute;
+    top: env(safe-area-inset-top, 12px);
+    left: 12px;
+    margin-top: 12px;
+    background: rgba(0,0,0,0.3);
+    border: none;
+    border-radius: 8px;
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 6px 14px;
+    cursor: pointer;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- STEP 1: Firebase URL -->
+  <div id="setup-db-screen" class="screen active">
+    <div class="logo">
+      <span class="logo-icon">🎵</span>
+      <div class="logo-title">LIVE PENLIGHT</div>
+      <div class="logo-sub">Firebase Realtime Database URLを入力</div>
+    </div>
+    <div class="input-group">
+      <label>データベースURL</label>
+      <input type="url" id="db-url-input" placeholder="https://your-app-default-rtdb.firebaseio.com" autocomplete="off" />
+    </div>
+    <div class="hint-box">
+      📋 取得場所：Firebase Console<br>
+      → 左メニュー「Realtime Database」<br>
+      → データタブ上部のURL<br><br>
+      例：<code>https://live-penlight-xxxxx-default-rtdb.firebaseio.com</code>
+    </div>
+    <p class="error-msg" id="db-error" style="display:none"></p>
+    <button class="btn-primary" onclick="saveDbUrl()">次へ →</button>
+  </div>
+
+  <!-- STEP 2: 役割選択 -->
+  <div id="top-screen" class="screen">
+    <div class="logo">
+      <span class="logo-icon">🎵</span>
+      <div class="logo-title">LIVE PENLIGHT</div>
+      <div class="logo-sub">役割を選んでください</div>
+    </div>
+    <div class="cards-row">
+      <div class="role-card" onclick="showRoleSetup('controller')">
+        <div class="role-card-icon">🎸</div>
+        <div class="role-card-title">演奏者・スタッフ</div>
+        <div class="role-card-desc">色を選んで観客全員に送信</div>
+      </div>
+      <div class="role-card" onclick="showRoleSetup('viewer')">
+        <div class="role-card-icon">✨</div>
+        <div class="role-card-title">観客</div>
+        <div class="role-card-desc">画面が指示に合わせて光る</div>
+      </div>
+    </div>
+    <button class="btn-ghost" onclick="showScreen('setup-db-screen')">← URL設定に戻る</button>
+  </div>
+
+  <!-- STEP 3: ルームID -->
+  <div id="setup-screen" class="screen">
+    <div class="logo">
+      <span class="logo-icon" id="setup-icon">🎸</span>
+      <div class="logo-title" id="setup-title">ルームIDを入力</div>
+      <div class="logo-sub" id="setup-desc">観客と同じIDを共有</div>
+    </div>
+    <div class="input-group" style="max-width:280px">
+      <label>ルームID</label>
+      <input type="text" id="room-input" placeholder="例: live2026" maxlength="20" style="text-align:center;font-size:18px;font-family:'Noto Sans JP',sans-serif" />
+    </div>
+    <button class="btn-primary" onclick="joinRoom()">接続する</button>
+    <button class="btn-ghost" onclick="showScreen('top-screen')">← 戻る</button>
+  </div>
+
+  <!-- コントローラー -->
+  <div id="ctrl-screen" class="screen">
+    <div class="ctrl-header">
+      <div class="ctrl-header-title">🎸 コントローラー</div>
+      <div class="badges">
+        <span class="badge live">● LIVE</span>
+        <span class="badge" id="ctrl-room-badge">—</span>
+      </div>
+    </div>
+
+    <div class="preview-bar" id="ctrl-preview">色を選んで送信</div>
+
+    <div class="color-grid" id="color-grid"></div>
+
+    <div class="ctrl-options">
+      <div class="option-row">
+        <span>フェード速度</span>
+        <input type="range" min="1" max="10" value="5" id="fade-speed" step="1" oninput="document.getElementById('fade-val').textContent=this.value">
+        <span class="option-val" id="fade-val">5</span>
+      </div>
+      <div class="option-row">
+        <span>ストロボ</span>
+        <input type="checkbox" id="strobe-chk">
+      </div>
+    </div>
+
+    <button class="send-btn" id="send-btn" onclick="sendColor()">色を選んでください</button>
+
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+  <!-- 観客画面 -->
+  <div id="view-screen" class="screen">
+    <button class="view-back" onclick="leaveViewer()">← 戻る</button>
+  </div>
+
+</div>
+<script>
+const COLORS = [
+  { id:'red',    label:'赤',     hex:'#FF2222', text:'#fff', emoji:'🔴' },
+  { id:'orange', label:'橙',     hex:'#FF8800', text:'#fff', emoji:'🟠' },
+  { id:'yellow', label:'黄',     hex:'#FFE600', text:'#222', emoji:'🟡' },
+  { id:'green',  label:'緑',     hex:'#22DD44', text:'#fff', emoji:'🟢' },
+  { id:'blue',   label:'青',     hex:'#2255FF', text:'#fff', emoji:'🔵' },
+  { id:'purple', label:'紫',     hex:'#AA22FF', text:'#fff', emoji:'🟣' },
+  { id:'pink',   label:'ピンク', hex:'#FF66BB', text:'#fff', emoji:'🩷' },
+  { id:'white',  label:'白',     hex:'#FFFFFF', text:'#222', emoji:'⚪' },
+  { id:'off',    label:'消灯',   hex:'#111111', text:'#666', emoji:'⬛' },
+];
+
+let role = 'controller';
+let roomId = '';
+let dbUrl = '';
+let selectedColor = null;
+let strobeTimer = null;
+let colorHistory = [];
+let pollInterval = null;
+let lastTs = 0;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function saveDbUrl() {
+  const val = document.getElementById('db-url-input').value.trim().replace(/\/$/, '');
+  const errEl = document.getElementById('db-error');
+  if (!val.startsWith('https://') || !val.includes('firebaseio.com')) {
+    errEl.textContent = '正しいFirebase URLを入力してください（https://...firebaseio.com）';
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+  dbUrl = val;
+  showScreen('top-screen');
+}
+
+function showRoleSetup(r) {
+  role = r;
+  document.getElementById('setup-icon').textContent = r === 'controller' ? '🎸' : '✨';
+  document.getElementById('setup-title').textContent = r === 'controller' ? 'ルームIDを入力（主催者）' : 'ルームIDを入力（観客）';
+  document.getElementById('setup-desc').textContent = r === 'controller' ? '観客と同じIDを使ってください' : '演奏者から教わったIDを入力';
+  showScreen('setup-screen');
+  setTimeout(() => document.getElementById('room-input').focus(), 100);
+}
+
+function roomPath() {
+  return dbUrl + '/rooms/' + encodeURIComponent(roomId) + '/current.json';
+}
+
+function joinRoom() {
+  const val = document.getElementById('room-input').value.trim();
+  if (!val) { alert('ルームIDを入力してください'); return; }
+  roomId = val;
+
+  if (role === 'controller') {
+    buildColorGrid();
+    document.getElementById('ctrl-room-badge').textContent = roomId;
+    showScreen('ctrl-screen');
+  } else {
+    const vs = document.getElementById('view-screen');
+    vs.style.transition = 'none';
+    vs.style.background = '#111';
+    showScreen('view-screen');
+    startPolling();
+  }
+}
+
+function buildColorGrid() {
+  const grid = document.getElementById('color-grid');
+  grid.innerHTML = '';
+  COLORS.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'color-btn';
+    btn.id = 'cbtn_' + c.id;
+    btn.style.background = c.hex;
+    btn.style.color = c.text;
+    btn.innerHTML = `<span>${c.emoji}</span><span>${c.label}</span>`;
+    btn.onclick = () => selectColor(c);
+    grid.appendChild(btn);
+  });
+}
+
+function selectColor(c) {
+  selectedColor = c;
+  document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('cbtn_' + c.id).classList.add('selected');
+
+  const preview = document.getElementById('ctrl-preview');
+  preview.style.background = c.hex;
+  preview.style.color = c.text;
+  preview.textContent = c.emoji + '　' + c.label;
+
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.style.background = c.hex;
+  sendBtn.style.color = c.text;
+  sendBtn.textContent = c.label + ' を全員に送信';
+  sendBtn.classList.add('ready');
+}
+
+async function sendColor() {
+  if (!selectedColor) { alert('色を選んでください'); return; }
+  const speed = parseInt(document.getElementById('fade-speed').value);
+  const strobe = document.getElementById('strobe-chk').checked;
+  const payload = {
+    colorId: selectedColor.id,
+    hex: selectedColor.hex,
+    text: selectedColor.text,
+    label: selectedColor.label,
+    emoji: selectedColor.emoji,
+    speed, strobe,
+    ts: Date.now()
+  };
+  try {
+    const res = await fetch(roomPath(), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    addHistory(selectedColor);
+  } catch(e) {
+    alert('送信エラー: ' + e.message + '\nFirebase URLとルール設定を確認してください');
+  }
+}
+
+function addHistory(c) {
+  colorHistory.unshift({ color: c, time: new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit', second:'2-digit'}) });
+  if (colorHistory.length > 5) colorHistory.pop();
+  const list = document.getElementById('history-list');
+  list.innerHTML = colorHistory.map(h =>
+    `<div class="history-item">
+      <div class="history-dot" style="background:${h.color.hex}"></div>
+      <span>${h.time} — ${h.color.emoji} ${h.color.label}</span>
+    </div>`
+  ).join('');
+}
+
+function startPolling() {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    try {
+      const res = await fetch(roomPath() + '?t=' + Date.now());
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ts && data.ts !== lastTs) {
+        lastTs = data.ts;
+        applyViewerColor(data);
+      }
+    } catch(e) {}
+  }, 300);
+}
+
+function leaveViewer() {
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+  clearStrobeTimer();
+  lastTs = 0;
+  showScreen('top-screen');
+}
+
+function applyViewerColor(data) {
+  clearStrobeTimer();
+  const screen = document.getElementById('view-screen');
+  const ms = Math.round(1000 / (data.speed || 5) * 2);
+  screen.style.transition = `background ${ms}ms ease`;
+  screen.style.background = data.hex;
+
+  if (data.strobe) {
+    let on = true;
+    strobeTimer = setInterval(() => {
+      screen.style.background = on ? '#111' : data.hex;
+      on = !on;
+    }, 250);
+    setTimeout(() => { clearStrobeTimer(); screen.style.background = data.hex; }, 3000);
+  }
+}
+
+function clearStrobeTimer() {
+  if (strobeTimer) { clearInterval(strobeTimer); strobeTimer = null; }
+}
+
+document.getElementById('room-input').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
+document.getElementById('db-url-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveDbUrl(); });
+</script>
+</body>
+</html>
